@@ -203,6 +203,11 @@ export async function makeTtsRequest(ctx: ApiContext, opts: TtsRequestOptions): 
       }),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
+    if (response.status === 405) {
+      throw new Error(
+        "Fish 代理接口 /api/fish-tts 返回 405：当前部署没有启用该接口或不接受 POST（Cloudflare Pages 需把 functions/api/fish-tts.js 一起部署）"
+      );
+    }
     if (!response.ok) await readError(response);
     return ensurePlayableAudio(
       toAudioBlob(await response.blob(), response.headers.get("content-type")),

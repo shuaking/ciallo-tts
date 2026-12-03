@@ -1,7 +1,11 @@
 // Cloudflare Pages Function —— Fish Audio TTS 代理（静态导出部署使用）。
 // 用途：纯静态站没有 Next API 路由，浏览器又无法直连 Fish /v1/tts（CORS 拦截），
 // 故由本 Pages Function 转发。Key：环境变量 FISH_API_KEY > 请求头 x-fish-api-key > 请求体 apiKey。
-// 部署：把本文件放在项目根 functions/api/fish-tts.js，Cloudflare Pages 会自动映射到 /api/fish-tts。
+// 部署：项目根 functions/api/fish-tts.js，Cloudflare Pages 会自动映射到 /api/fish-tts。
+//
+// 注意：这里只导出 onRequest（统一分发），不导出 onRequestPost/onRequestGet。
+// 原因是 Pages Functions 若某个 verb 没有对应的 onRequestVerb、且没有 onRequest 兜底，会直接返回
+// “405 Method Not Allowed”且不执行代码；统一用 onRequest 可避免方法映射导致的 405。
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -16,11 +20,14 @@ function json(obj, status) {
   });
 }
 
-export function onRequestOptions() {
-  return new Response(null, { status: 204, headers: CORS });
-}
+export async function onRequest({ request, env }) {
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: CORS });
+  }
+  if (request.method !== "POST") {
+    return json({ error: "Method Not Allowed" }, 405);
+  }
 
-export async function onRequestPost({ request, env }) {
   let body = {};
   try {
     body = await request.json();

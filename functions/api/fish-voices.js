@@ -1,5 +1,6 @@
 // Cloudflare Pages Function —— Fish Audio 音色列表代理（静态导出部署使用）。
 // Key：环境变量 FISH_API_KEY > 请求头 x-fish-api-key。映射到 /api/fish-voices。
+// 只导出 onRequest 统一分发，避免方法映射导致的 405。
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -14,11 +15,14 @@ function json(obj, status) {
   });
 }
 
-export function onRequestOptions() {
-  return new Response(null, { status: 204, headers: CORS });
-}
+export async function onRequest({ request, env }) {
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: CORS });
+  }
+  if (request.method !== "GET") {
+    return json({ error: "Method Not Allowed" }, 405);
+  }
 
-export async function onRequestGet({ request, env }) {
   const apiKey = env.FISH_API_KEY || request.headers.get("x-fish-api-key");
   if (!apiKey) {
     return json({ error: "未配置 Fish Audio API Key（服务端 FISH_API_KEY 或界面填写）", needsKey: true }, 400);
