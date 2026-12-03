@@ -5,6 +5,7 @@
 //  - template：通用请求模板，用户自定义 method / headers / body / 响应解析
 import { ensurePlayableAudio, PCM_SPEC_EDGE, PCM_SPEC_OPENAI } from "./audioBlob";
 import { getTextLength, resolveApiLimits } from "./segmentation";
+import { DEFAULT_FISH_MODEL } from "./fishAudio";
 import {
   decodeAudioPayload,
   getByPath,
@@ -38,6 +39,8 @@ export interface TtsRequestOptions {
   preview: boolean;
   instructions: string;
   audioFormat: string;
+  /** 每请求可变的模型名（Fish Audio 用：s3-pro-free 等）；固定模型仍走 ctx.model */
+  model?: string;
   /** Edge 高级参数 */
   style?: string;
   role?: string;
@@ -55,8 +58,9 @@ export const OPENAI_AUDIO_FORMATS = ["mp3", "opus", "aac", "flac", "wav", "pcm"]
 /** 客户端请求超时。此前出站 fetch 全无 timeout，第三方端点挂起会让"生成"按钮永远转圈 */
 const REQUEST_TIMEOUT_MS = 120000;
 
-/** 按 API 格式返回可选的音频格式列表 */
-export function supportedAudioFormats(format: ApiFormat): string[] {
+/** 按 API 格式返回可选的音频格式列表；allowed 传入时优先（如 Fish 只支持 mp3/wav/opus） */
+export function supportedAudioFormats(format: ApiFormat, allowed?: string[]): string[] {
+  if (allowed && allowed.length > 0) return allowed;
   return format === "edge" ? EDGE_AUDIO_FORMATS : OPENAI_AUDIO_FORMATS;
 }
 
@@ -177,6 +181,33 @@ export async function makeTtsRequest(ctx: ApiContext, opts: TtsRequestOptions): 
       toAudioBlob(await response.blob(), response.headers.get("content-type")),
       opts.audioFormat,
       pcmSpec
+    );
+  }
+
+  // ---------- Fish Audio（经本站代理，规避浏览器跨域限制）----------
+  if (ctx.format === "fish") {
+    // Fish 不支持 <break/>，移除停顿标签
+    const cleanText = opts.text.replace(BREAK_TAG_RE, "");
+    const response = await fetch(ctx.endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "audio/mpeg",
+        ...(ctx.apiKey ? { "x-fish-api-key": ctx.apiKey } : {}),
+      },
+      body: JSON.stringify({
+        text: cleanText,
+        model: opts.model || ctx.model || DEFAULT_FISH_MODEL,
+        voice: opts.voice,
+        format: opts.audioFormat,
+      }),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (!response.ok) await readError(response);
+    return ensurePlayableAudio(
+      toAudioBlob(await response.blob(), response.headers.get("content-type")),
+      opts.audioFormat,
+      PCM_SPEC_OPENAI
     );
   }
 

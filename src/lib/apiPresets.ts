@@ -111,20 +111,26 @@ export const API_PRESETS: ApiPreset[] = [
   {
     id: "fish-audio",
     name: "Fish Audio",
-    description: "模板格式，响应直出音频；需要指定音色时在 body 中加 reference_id",
+    description:
+      "模板格式直连官方 API（浏览器可能被 CORS 拦截，推荐改用内置 Fish Audio）；model 头选模型，reference_id 传音色 ID",
     api: {
       name: "Fish Audio",
       format: "template",
       endpoint: "https://api.fish.audio/v1/tts",
-      model: "s1",
-      manual: ["默认音色"],
+      // 固定模型：会在 model 请求头里以 {{model}} 发送；s3-pro-free 为免费模型（付费可改 s3-pro）
+      model: "s3-pro-free",
+      // 公开音色库（按使用量排序）；想只用自己克隆的音色改成 ...?self=true&page_size=100
+      modelEndpoint: "https://api.fish.audio/model?page_size=50&sort_by=task_count",
       maxLength: 1000,
       enableSegmentation: true,
       template: {
         method: "POST",
-        headers: "Authorization: Bearer {{apiKey}}\nContent-Type: application/json",
+        headers:
+          "Authorization: Bearer {{apiKey}}\nContent-Type: application/json\nmodel: {{model}}",
         bodyType: "json",
-        body: '{"text":"{{text}}","format":"{{format}}"}',
+        // voice 即音色 ID，作为 reference_id 传给 Fish Audio；输出格式支持 mp3/wav/pcm/opus
+        body:
+          '{"text":"{{text}}","format":"{{format}}","reference_id":"{{voice}}","normalize":true}',
         responseType: "audio",
       },
     },

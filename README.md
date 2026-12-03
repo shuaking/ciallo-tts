@@ -15,6 +15,7 @@ LibreTTS 是一款免费的在线文本转语音工具，支持多种声音选�
 - 💾 支持音频下载
 - 📝 历史记录功能（最多保存50条）
 - 🔌 支持添加自定义 TTS API（OpenAI / Edge / 通用请求模板三种格式，内置常见服务预设，可导入导出配置）
+- 🐟 内置 Fish Audio：主界面「模型 + 音色」两级选择，音色自动拉取，支持 s3-pro-free / s2.1-pro-free 免费模型（经服务端代理转发，规避浏览器跨域限制）
 - 🔐 可选访问密码保护（设置 `PASSWORD` 环境变量，服务端校验签名 HttpOnly cookie，直接访问 API 同样受保护）
 
 ## 本地开发
@@ -178,6 +179,8 @@ LibreTTS 支持添加自定义 API 端点，目前支持三种格式：
 
 “管理自定义API”弹窗顶部提供一键预设，已内置 OpenAI、硅基流动、One-API 网关、ElevenLabs、MiniMax、Fish Audio、Google Cloud TTS、Azure 官方 Speech、火山引擎豆包语音、GPT-SoVITS。预设只是预填模板，载入后补全 API 密钥、区域等参数即可。
 
+> **Fish Audio**：推荐用主界面内置的「Fish Audio」API（见下方[Fish Audio 内置接入](#fish-audio-内置接入)），无需在预设里折腾。预设里的 Fish Audio 是等价的模板写法：端点 `https://api.fish.audio/v1/tts`，`model` 请求头选模型（默认 `s3-pro-free`，可改 `s3-pro`；`s1` 将于 2026-12-31 退役），`reference_id` 传音色 ID。**注意 Fish 的 TTS 不允许浏览器跨域直连**，自定义模板是从浏览器直发的，可能被 CORS 拦截；内置接入走服务端代理，不受影响。
+
 #### 如何添加自定义 API
 
 1. 点击界面上的"管理API"按钮
@@ -200,6 +203,23 @@ LibreTTS 支持添加自定义 API 端点，目前支持三种格式：
 
 - 导出：将所有自定义 API 配置导出为 JSON 文件
 - 导入：从 JSON 文件导入 API 配置
+
+### Fish Audio 内置接入
+
+主界面的 API 下拉里直接选择 **Fish Audio**，即可获得「模型 + 音色」两级选择：
+
+- **模型**：`s3-pro-free`、`s2.1-pro-free`（两者免费）、`s3-pro`、`s2.1-pro`、`s2-pro`、`drama-3`、`s1`（已弃用）。默认 `s3-pro-free`。
+- **音色（角色）**：即 Fish 的 `reference_id`。切换 API / 刷新页面 / 修改 Key 后会自动从 Fish 音色库拉取（显示标题、值为音色 ID）。默认列出公开音色库（按使用量排序），勾选「只显示我的音色」可切换到自己的克隆音色（`self=true`）。
+- **输出格式**：mp3 / wav / opus。
+
+**为什么需要服务端代理**：Fish Audio 的 `/v1/tts` 不允许浏览器跨域直连（带 `Origin` 的 POST 无 `Access-Control-Allow-Origin`，`OPTIONS` 预检返回 404）。因此本站通过 `/api/fish-tts`（Next 路由，或 Cloudflare Pages Function）转发；音色列表 `/api/fish-voices` 同理。
+
+**API Key 两种来源（环境变量优先）**：
+
+1. 服务端环境变量 `FISH_API_KEY`（推荐）：配置一次，所有访客无需自备 Key，界面里的 Key 输入可留空。
+2. 界面填写：服务器未配置时，用户可在 Fish Audio 区块填入自己的 Key（仅存 `localStorage`，随请求发到本站代理再转发给 Fish）。
+
+Key 获取：<https://fish.audio/app/api-keys>。
 
 ## 部署指南
 
@@ -344,6 +364,8 @@ server {
 | `SESSION_SECRET` | 会话 cookie 的签名密钥。未设置时从 `PASSWORD` 派生，即**修改密码会让所有旧会话立即失效**；希望换密码但不踢人则显式设置一个固定值 | 空 |
 | `COOKIE_SECURE` | 设为 `true` 时给会话 cookie 加 `Secure`，只在 HTTPS 下发送。反向代理终止 TLS 时如需生效还要转发 `X-Forwarded-Proto` | 空 |
 | `CORS_ALLOWED_ORIGINS` | 允许跨域的来源白名单，逗号分隔（如 `https://a.example,https://b.example`）；填 `*` 表示放行任意来源 | 空（不开放跨域） |
+| `FISH_API_KEY` | Fish Audio 服务端密钥。设置后内置 Fish 对所有访客免配置；留空时由用户在界面填写自己的 Key | 空 |
+| `FISH_API_BASE_URL` | Fish Audio API 基址，默认 `https://api.fish.audio`，一般无需修改（测试/自建代理时可覆盖） | `https://api.fish.audio` |
 | `PORT` | 服务监听端口 | `3000` |
 | `HOSTNAME` | 服务监听地址 | `0.0.0.0` |
 
@@ -351,9 +373,17 @@ server {
 
 注意 cookie 由服务端下发，因此**启用密码后本站 API 不再是匿名可调**，第三方集成需按上面的方式先换取 cookie。
 
-### 关于 Cloudflare 部署
+### 关于 Cloudflare Pages 部署
 
-旧版本曾支持 Cloudflare Pages，Next.js 重构后暂不直接支持。项目 API 层仅使用 Web 标准 API，如需部署到 Cloudflare Workers 可基于 [OpenNext Cloudflare 适配器](https://opennext.js.org/cloudflare) 自行配置。
+旧版本曾支持 Cloudflare Pages，Next.js 重构后，**完整的 Edge TTS / 密码门依赖 Next 服务端，纯静态导出无法运行**。若主要想在 Cloudflare Pages 上用 Fish Audio：
+
+1. 前端按静态站点方式部署到 Pages（如 `output: "export"` 产物）。
+2. 仓库根目录的 `functions/api/fish-tts.js` 与 `functions/api/fish-voices.js` 是 **Cloudflare Pages Functions**，会自动映射到 `/api/fish-tts`、`/api/fish-voices`，替代 Next 路由完成 Fish 代理（纯静态站没有 Next 路由，浏览器又无法直连 Fish）。
+3. 在 Pages 项目的环境变量里配置 `FISH_API_KEY`（可选 `FISH_API_BASE_URL`）。
+
+> 说明：Pages Functions 是无鉴权的公开代理，配合免费模型（s3-pro-free / s2.1-pro-free）风险较低；如需防止他人盗用付费额度，请用 Cloudflare Access 保护站点，或让用户各自在界面填自己的 Key（不配置服务端 `FISH_API_KEY`）。
+
+如需在 Cloudflare Workers 上运行完整的 Next 应用（含服务端路由），可基于 [OpenNext Cloudflare 适配器](https://opennext.js.org/cloudflare) 自行配置，此时用 Next 的 `/api/fish-tts` 路由即可，`functions/` 目录可忽略。
 
 ## 许可证
 

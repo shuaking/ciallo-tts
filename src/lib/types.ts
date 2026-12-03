@@ -1,15 +1,16 @@
 // 共享的 API 契约类型（前后端通用）
 
 /** 内置 API 标识 */
-export type BuiltinApiId = "edge-api" | "oai-tts";
+export type BuiltinApiId = "edge-api" | "oai-tts" | "fish-audio";
 
 /**
  * 请求协议：
  * - openai：OpenAI /v1/audio/speech 风格请求体
  * - edge：内置 /api/tts 的 { text, voice, rate, pitch, preview } 契约
  * - template：通用请求模板，用户自定义 method/headers/body/响应解析
+ * - fish：Fish Audio，经本站 /api/fish-tts 代理转发（模型 + 音色两级选择）
  */
-export type ApiFormat = "openai" | "edge" | "template";
+export type ApiFormat = "openai" | "edge" | "template" | "fish";
 
 /** 通用请求模板配置（format === "template" 时使用） */
 export interface TemplateConfig {

@@ -11,6 +11,14 @@ import {
 } from "../src/lib/templateTts.ts";
 import { getApiLimits, resolveApiLimits } from "../src/lib/segmentation.ts";
 import { generateSsml, normalizeOutputFormat, DEFAULT_OUTPUT_FORMAT } from "../src/lib/edgeTts.ts";
+import { extractModelEntries } from "../src/lib/customApis.ts";
+import {
+  buildFishTtsRequest,
+  buildFishVoicesUrl,
+  parseFishVoices,
+  DEFAULT_FISH_MODEL,
+  FISH_AUDIO_FORMATS,
+} from "../src/lib/fishAudio.ts";
 
 const VARS: TemplateVars = {
   text: "你好\"世界\"",
@@ -165,4 +173,111 @@ test("generateSsml: 自定义 style/role/volume 生效并转义", () => {
 
   const injected = generateSsml("你好", "v", 0, 0, { style: 'a" onload="x' });
   assert.ok(!injected.includes('style="a" onload="x"'), "style 未转义: " + injected);
+});
+
+// ---------- extractModelEntries（自定义 API 的“获取模型”解析）----------
+test("extractModelEntries: OpenAI /v1/models 的 data 数组", () => {
+  const entries = extractModelEntries({ data: [{ id: "tts-1" }, { id: "tts-1-hd" }] });
+  assert.deepEqual(
+    entries.map((e) => e.id),
+    ["tts-1", "tts-1-hd"]
+  );
+});
+
+test("extractModelEntries: Fish Audio /model 的 items + _id/title", () => {
+  const entries = extractModelEntries({
+    total: 2,
+    has_more: false,
+    items: [
+      { _id: "90e65eaaf50e4470b8e6d43ee6afd7d5", title: "播音员音色" },
+      { _id: "8d2c17a9b26d4d83888ea67a1ee565b2", title: "温柔女声" },
+    ],
+  });
+  assert.deepEqual(entries, [
+    { id: "90e65eaaf50e4470b8e6d43ee6afd7d5", label: "播音员音色" },
+    { id: "8d2c17a9b26d4d83888ea67a1ee565b2", label: "温柔女声" },
+  ]);
+});
+
+test("extractModelEntries: 纯字符串数组与未知项被过滤", () => {
+  const entries = extractModelEntries(["v1", { foo: "bar" }, { id: "v2" }]);
+  assert.deepEqual(
+    entries.map((e) => e.id),
+    ["v1", "v2"]
+  );
+});
+
+// ---------- Fish Audio 请求构造 ----------
+test("buildFishTtsRequest: 默认模型、model 头、reference_id 与 mp3 比特率", () => {
+  const { url, init } = buildFishTtsRequest({
+    text: "你好",
+    apiKey: "fish-key",
+    voice: "voice-123",
+  });
+  assert.equal(url, "https://api.fish.audio/v1/tts");
+  const headers = init.headers as Record<string, string>;
+  assert.equal(headers.Authorization, "Bearer fish-key");
+  assert.equal(headers.model, DEFAULT_FISH_MODEL);
+  const body = JSON.parse(init.body as string);
+  assert.deepEqual(body, {
+    text: "你好",
+    format: "mp3",
+    normalize: true,
+    latency: "normal",
+    reference_id: "voice-123",
+    mp3_bitrate: 128,
+  });
+});
+
+test("buildFishTtsRequest: 不带音色时省略 reference_id；wav 不带 mp3_bitrate", () => {
+  const { init } = buildFishTtsRequest({
+    text: "hi",
+    apiKey: "k",
+    model: "s2.1-pro-free",
+    format: "wav",
+  });
+  assert.equal((init.headers as Record<string, string>).model, "s2.1-pro-free");
+  const body = JSON.parse(init.body as string);
+  assert.equal(body.reference_id, undefined);
+  assert.equal(body.format, "wav");
+  assert.equal(body.mp3_bitrate, undefined);
+});
+
+test("buildFishTtsRequest: 不支持的格式回退 mp3；可覆盖 baseUrl", () => {
+  const { url, init } = buildFishTtsRequest({
+    text: "hi",
+    apiKey: "k",
+    format: "aac",
+    baseUrl: "http://127.0.0.1:9301/",
+  });
+  assert.equal(url, "http://127.0.0.1:9301/v1/tts");
+  assert.equal(JSON.parse(init.body as string).format, "mp3");
+  assert.ok(FISH_AUDIO_FORMATS.includes("mp3"));
+});
+
+test("buildFishVoicesUrl: page_size 限幅、self 参数", () => {
+  const u1 = new URL(buildFishVoicesUrl({ pageSize: 999 }));
+  assert.equal(u1.searchParams.get("page_size"), "100");
+  assert.equal(u1.searchParams.get("sort_by"), "task_count");
+  assert.equal(u1.searchParams.get("self"), null);
+
+  const u2 = new URL(buildFishVoicesUrl({ baseUrl: "https://api.fish.audio/", self: true, pageSize: 0 }));
+  assert.equal(u2.searchParams.get("page_size"), "1");
+  assert.equal(u2.searchParams.get("self"), "true");
+});
+
+test("parseFishVoices: 解析 items/_id/title 并过滤无效项", () => {
+  const voices = parseFishVoices({
+    total: 2,
+    items: [
+      { _id: "abc", title: "播音员" },
+      { id: "def", name: "女声" },
+      { foo: "bar" },
+    ],
+  });
+  assert.deepEqual(voices, [
+    { id: "abc", title: "播音员" },
+    { id: "def", title: "女声" },
+  ]);
+  assert.deepEqual(parseFishVoices(null), []);
 });

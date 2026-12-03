@@ -12,6 +12,8 @@ const FORMAT_LIMITS: Record<ApiFormat, ApiLimits> = {
   openai: { maxSegment: 400, maxTotal: 2000 },
   edge: { maxSegment: 5000, maxTotal: 100000 },
   template: { maxSegment: 5000, maxTotal: 100000 },
+  // Fish Audio 内部会按 chunk_length（最长 300 token）再切分，这里给出较宽松的分段上限
+  fish: { maxSegment: 1000, maxTotal: 10000 },
 };
 
 export function getApiLimits(format: ApiFormat): ApiLimits {

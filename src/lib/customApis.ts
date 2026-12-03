@@ -23,24 +23,30 @@ export function newCustomApiId(): string {
   return `custom-${Date.now()}`;
 }
 
-/** 从各种常见模型列表响应中提取 (id, 显示名) 列表 */
-function extractModelEntries(data: unknown): Array<{ id: string; label?: string }> {
+/**
+ * 从各种常见模型列表响应中提取 (id, 显示名) 列表。
+ * 兼容 OpenAI /models（data）、Edge voices（voices）以及 Fish Audio /model（items + _id/title）。
+ */
+export function extractModelEntries(data: unknown): Array<{ id: string; label?: string }> {
   let arr: unknown[] = [];
   if (Array.isArray(data)) {
     arr = data;
   } else if (data && typeof data === "object") {
-    const obj = data as { data?: unknown; models?: unknown; voices?: unknown };
+    const obj = data as { data?: unknown; models?: unknown; voices?: unknown; items?: unknown };
     if (Array.isArray(obj.data)) arr = obj.data;
     else if (Array.isArray(obj.models)) arr = obj.models;
     else if (Array.isArray(obj.voices)) arr = obj.voices;
+    // Fish Audio 及分页式列表：{ items: [{ _id, title }] }
+    else if (Array.isArray(obj.items)) arr = obj.items;
   }
   return arr
     .map((item) => {
       if (typeof item === "string") return { id: item };
       if (item && typeof item === "object") {
         const o = item as Record<string, unknown>;
-        const id = o.id ?? o.ShortName ?? o.name ?? o.model ?? o.voice;
-        const label = o.name ?? o.LocalName ?? o.display_name ?? o.label;
+        // Fish Audio 的音色 ID 是 _id，显示名是 title；其余按常见字段回退
+        const id = o._id ?? o.id ?? o.ShortName ?? o.name ?? o.model ?? o.voice;
+        const label = o.title ?? o.name ?? o.LocalName ?? o.display_name ?? o.label;
         return id ? { id: String(id), label: label ? String(label) : undefined } : null;
       }
       return null;

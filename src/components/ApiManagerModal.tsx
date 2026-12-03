@@ -68,6 +68,7 @@ const FORMAT_LABELS: Record<ApiFormat, string> = {
   openai: "OpenAI 格式",
   edge: "Edge API 格式",
   template: "自定义请求模板",
+  fish: "Fish Audio 格式",
 };
 
 /** 校验并规范化「额外请求参数」JSON 对象 */

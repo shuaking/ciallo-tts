@@ -10,6 +10,7 @@ import PasswordGate from "./PasswordGate";
 import { ToastProvider, useToast } from "./ToastProvider";
 import { getPreviewText, getTextLength, resolveApiLimits, splitText, truncateToUnits } from "@/lib/segmentation";
 import { mergeAudioBlobs } from "@/lib/audioBlob";
+import { DEFAULT_FISH_MODEL, FISH_AUDIO_FORMATS, FISH_TTS_MODELS, fetchFishVoices } from "@/lib/fishAudio";
 import {
   audioExtension,
   makeTtsRequest,
@@ -42,12 +43,15 @@ const BUILTIN_APIs: { id: string; label: string; endpoint: string; format: ApiFo
     endpoint: "https://oai-tts.zwei.de.eu.org/v1/audio/speech",
     format: "openai",
   },
+  // Fish Audio：经本站 /api/fish-tts 代理（浏览器直连会被 CORS 拦截）
+  { id: "fish-audio", label: "Fish Audio", endpoint: "/api/fish-tts", format: "fish" },
 ];
 
 const FORMAT_LABELS: Record<ApiFormat, string> = {
   openai: "OpenAI格式",
   edge: "Edge API格式",
   template: "自定义请求模板",
+  fish: "Fish Audio 格式",
 };
 
 /** 音频格式显示名（PCM 会被自动封装为 WAV，这里说明清楚） */
@@ -83,6 +87,7 @@ function parseExtraParams(text?: string): Record<string, unknown> | undefined {
 const API_TIPS: Record<string, string> = {
   "edge-api": "Edge API 请求应该不限次数",
   "oai-tts": "OpenAI-TTS 支持情感调整，不支持停顿标签",
+  "fish-audio": "Fish Audio：模型 + 音色两级选择，音色自动拉取；s3-pro-free / s2.1-pro-free 为免费模型",
 };
 
 const MAX_HISTORY = 50;
@@ -122,6 +127,10 @@ function LibreTtsAppInner() {
   const [playingId, setPlayingId] = useState<number | null>(null);
   const [result, setResult] = useState<{ url: string; filename: string } | null>(null);
   const [apiManagerOpen, setApiManagerOpen] = useState(false);
+  // Fish Audio：模型（s3-pro-free 等）+ 本机保存的 API Key（服务器已配置时留空即可）
+  const [fishModel, setFishModel] = useState(DEFAULT_FISH_MODEL);
+  const [fishApiKey, setFishApiKey] = useState("");
+  const [fishSelfOnly, setFishSelfOnly] = useState(false);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -152,8 +161,10 @@ function LibreTtsAppInner() {
       endpoint: builtin.endpoint,
       format: builtin.format,
       isCustom: false,
+      // 内置 Fish 允许用户在界面填写自己的 Key（服务器配置 FISH_API_KEY 时会被优先使用/忽略此处）
+      ...(builtin.format === "fish" ? { apiKey: fishApiKey.trim() || undefined } : {}),
     } satisfies ApiContext;
-  }, [apiId, customApis]);
+  }, [apiId, customApis, fishApiKey]);
 
   const apiFormat = currentApi?.format ?? "edge";
   const limits = useMemo(
@@ -172,8 +183,24 @@ function LibreTtsAppInner() {
         console.error("加载讲述者失败：", err);
         show("加载讲述者失败，请刷新页面重试。", "danger");
       });
-    setCustomApis(loadCustomApis());
+    const savedApis = loadCustomApis();
+    setCustomApis(savedApis);
+    setFishApiKey(localStorage.getItem("fishApiKey") || "");
+    const savedModel = localStorage.getItem("fishModel");
+    if (savedModel && FISH_TTS_MODELS.some((m) => m.value === savedModel)) {
+      setFishModel(savedModel);
+    }
+    // 记住上次选择的 API，刷新后仍停在 Fish 等 API 上（之后会自动拉取音色）
+    const savedApi = localStorage.getItem("lastApiId");
+    if (savedApi && (BUILTIN_APIs.some((a) => a.id === savedApi) || savedApis[savedApi])) {
+      setApiId(savedApi);
+    }
   }, [show]);
+
+  // 持久化当前选择的 API，供刷新后恢复
+  useEffect(() => {
+    if (apiId) localStorage.setItem("lastApiId", apiId);
+  }, [apiId]);
 
   // 讲述人选项派生：切换 API 或自定义 API 变化时重新加载
   const prevApiIdRef = useRef(apiId);
@@ -181,6 +208,42 @@ function LibreTtsAppInner() {
     let cancelled = false;
     const apiChanged = prevApiIdRef.current !== apiId;
     prevApiIdRef.current = apiId;
+
+    // 内置 Fish Audio：刷新 / 切换 / 改 Key 后自动拉取音色列表
+    if (apiId === "fish-audio") {
+      setSpeakerState({ loading: true, error: null, map: {}, manual: false });
+      fetchFishVoices({ apiKey: fishApiKey.trim() || undefined, self: fishSelfOnly })
+        .then((voices) => {
+          if (cancelled) return;
+          const map: SpeakerMap = {};
+          voices.forEach((v) => {
+            map[v.id] = v.title || v.id;
+          });
+          setSpeakerState({
+            loading: false,
+            error: voices.length ? null : "未获取到音色，请检查 API Key",
+            map,
+            manual: false,
+          });
+          const first = voices[0]?.id ?? "";
+          setSpeakerId((cur) => (!apiChanged && map[cur] ? cur : first));
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          console.error("获取 Fish 音色失败:", err);
+          setSpeakerState({
+            loading: false,
+            error: err instanceof Error ? err.message : "获取音色失败",
+            map: {},
+            manual: false,
+          });
+          setSpeakerId("");
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
+
     const custom = customApis[apiId];
 
     if (custom) {
@@ -227,7 +290,7 @@ function LibreTtsAppInner() {
     return () => {
       cancelled = true;
     };
-  }, [apiId, customApis, builtinSpeakers]);
+  }, [apiId, customApis, builtinSpeakers, fishApiKey, fishSelfOnly]);
 
   // API 选项列表
   const apiOptions: SelectOption[] = useMemo(
@@ -249,13 +312,17 @@ function LibreTtsAppInner() {
       : API_TIPS[apiId] || ""
     : "";
 
-  const audioFormatOptions: SelectOption[] = useMemo(
-    () =>
-      supportedAudioFormats(apiFormat).map((f) => ({
-        value: f,
-        label: AUDIO_FORMAT_LABELS[f] ?? f.toUpperCase(),
-      })),
-    [apiFormat]
+  const audioFormatOptions: SelectOption[] = useMemo(() => {
+    const allowed = apiFormat === "fish" ? FISH_AUDIO_FORMATS : undefined;
+    return supportedAudioFormats(apiFormat, allowed).map((f) => ({
+      value: f,
+      label: AUDIO_FORMAT_LABELS[f] ?? f.toUpperCase(),
+    }));
+  }, [apiFormat]);
+
+  const fishModelOptions: SelectOption[] = useMemo(
+    () => FISH_TTS_MODELS.map((m) => ({ value: m.value, label: m.label })),
+    []
   );
 
   // 内置 Edge 语音才查询可用 style / role；自定义 Edge API 的讲述人无法识别，回退手动输入
@@ -341,7 +408,8 @@ function LibreTtsAppInner() {
 
   // 切换 API 后若当前音频格式不受支持，则回退到首个可用格式
   useEffect(() => {
-    const supported = supportedAudioFormats(apiFormat);
+    const allowed = apiFormat === "fish" ? FISH_AUDIO_FORMATS : undefined;
+    const supported = supportedAudioFormats(apiFormat, allowed);
     if (!supported.includes(audioFormat)) {
       setAudioFormat(supported[0]);
     }
@@ -457,6 +525,7 @@ function LibreTtsAppInner() {
           preview: segmentPreview,
           instructions: instructions.trim(),
           audioFormat,
+          model: fishModel,
           style: edgeStyle.trim() || undefined,
           role: edgeRole.trim() || undefined,
           volume: edgeVolume,
@@ -562,6 +631,7 @@ function LibreTtsAppInner() {
       pitch,
       instructions,
       audioFormat,
+      fishModel,
       edgeStyle,
       edgeRole,
       edgeVolume,
@@ -696,29 +766,98 @@ function LibreTtsAppInner() {
                 <p className="mt-1.5 text-xs text-slate-muted">{apiTips}</p>
               </div>
 
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-slate-700">选择语音：</label>
-                <SearchableSelect
-                  options={speakerOptions}
-                  value={speakerId}
-                  onChange={setSpeakerId}
-                  searchPlaceholder="搜索讲述人（名称或ID）..."
-                  unit="位讲述人"
-                  showSub
-                  emptyText={
-                    speakerState.loading
-                      ? "加载中..."
-                      : speakerState.error || "未找到讲述人"
-                  }
-                  placeholder="请选择讲述人"
-                />
-              </div>
+              {apiFormat === "fish" ? (
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-slate-700">模型：</label>
+                  <SearchableSelect
+                    options={fishModelOptions}
+                    value={fishModel}
+                    onChange={(v) => {
+                      setFishModel(v);
+                      localStorage.setItem("fishModel", v);
+                    }}
+                    searchPlaceholder="搜索 Fish 模型..."
+                    unit="个模型"
+                  />
+                  <p className="mt-1.5 text-xs text-slate-muted">s3-pro-free / s2.1-pro-free 为免费模型</p>
+                </div>
+              ) : (
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-slate-700">选择语音：</label>
+                  <SearchableSelect
+                    options={speakerOptions}
+                    value={speakerId}
+                    onChange={setSpeakerId}
+                    searchPlaceholder="搜索讲述人（名称或ID）..."
+                    unit="位讲述人"
+                    showSub
+                    emptyText={
+                      speakerState.loading
+                        ? "加载中..."
+                        : speakerState.error || "未找到讲述人"
+                    }
+                    placeholder="请选择讲述人"
+                  />
+                </div>
+              )}
             </div>
+
+            {apiFormat === "fish" && (
+              <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-slate-700">音色（角色）：</label>
+                  <SearchableSelect
+                    options={speakerOptions}
+                    value={speakerId}
+                    onChange={setSpeakerId}
+                    searchPlaceholder="搜索音色（名称或ID）..."
+                    unit="个音色"
+                    showSub
+                    emptyText={
+                      speakerState.loading
+                        ? "正在自动获取音色..."
+                        : speakerState.error || "未找到音色"
+                    }
+                    placeholder="请选择音色"
+                  />
+                  <p className="mt-1.5 text-xs text-slate-muted">
+                    音色列表会在切换 / 刷新 / 修改 Key 后自动从 Fish Audio 拉取；免费模型也能使用公开音色库。
+                  </p>
+                  <label className="mt-1.5 flex items-center gap-2 text-xs text-slate-600">
+                    <input
+                      type="checkbox"
+                      checked={fishSelfOnly}
+                      onChange={(e) => setFishSelfOnly(e.target.checked)}
+                      className="h-3.5 w-3.5 accent-[#4a90e2]"
+                    />
+                    只显示我的音色（self=true）
+                  </label>
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                    Fish API Key <span className="font-normal text-slate-faint">(可选)</span>
+                  </label>
+                  <input
+                    type="password"
+                    value={fishApiKey}
+                    onChange={(e) => {
+                      setFishApiKey(e.target.value);
+                      localStorage.setItem("fishApiKey", e.target.value);
+                    }}
+                    placeholder="留空则用服务器环境变量 FISH_API_KEY"
+                    className="w-full rounded-[10px] border border-primary/15 px-3 py-2 text-sm outline-none transition-all focus:border-primary-light focus:ring-[3px] focus:ring-primary-soft"
+                  />
+                  <p className="mt-1.5 text-xs text-slate-muted">
+                    Key 仅保存在本机浏览器；服务器已配置 <code>FISH_API_KEY</code> 时可留空。
+                  </p>
+                </div>
+              </div>
+            )}
 
             <div className="mt-4">
               <div className="mb-2 flex items-center justify-between">
                 <label className="block text-sm font-medium text-slate-700">输入文本：</label>
-                {apiFormat !== "openai" && (
+                {apiFormat !== "openai" && apiFormat !== "fish" && (
                   <div className="flex gap-1.5">
                     <input
                       type="number"
