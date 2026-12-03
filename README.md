@@ -179,7 +179,7 @@ LibreTTS 支持添加自定义 API 端点，目前支持三种格式：
 
 “管理自定义API”弹窗顶部提供一键预设，已内置 OpenAI、硅基流动、One-API 网关、ElevenLabs、MiniMax、Fish Audio、Google Cloud TTS、Azure 官方 Speech、火山引擎豆包语音、GPT-SoVITS。预设只是预填模板，载入后补全 API 密钥、区域等参数即可。
 
-> **Fish Audio**：推荐用主界面内置的「Fish Audio」API（见下方[Fish Audio 内置接入](#fish-audio-内置接入)），无需在预设里折腾。预设里的 Fish Audio 是等价的模板写法：端点 `https://api.fish.audio/v1/tts`，`model` 请求头选模型（默认 `s3-pro-free`，可改 `s3-pro`；`s1` 将于 2026-12-31 退役），`reference_id` 传音色 ID。**注意 Fish 的 TTS 不允许浏览器跨域直连**，自定义模板是从浏览器直发的，可能被 CORS 拦截；内置接入走服务端代理，不受影响。
+> **Fish Audio**：推荐用主界面内置的「Fish Audio」API（见下方[Fish Audio 内置接入](#fish-audio-内置接入)）。预设里的 Fish Audio 也**走本站代理**（端点 `/api/fish-tts`、音色列表 `/api/fish-voices`），点“获取模型”即可拉取音色；两条路径都依赖服务端（或 Cloudflare Pages Functions）已部署对应接口，浏览器不直连 Fish，所以不受 CORS 影响。
 
 #### 如何添加自定义 API
 

@@ -23,7 +23,9 @@ export async function onRequest({ request, env }) {
     return json({ error: "Method Not Allowed" }, 405);
   }
 
-  const apiKey = env.FISH_API_KEY || request.headers.get("x-fish-api-key");
+  const auth = request.headers.get("authorization") || "";
+  const bearer = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  const apiKey = env.FISH_API_KEY || request.headers.get("x-fish-api-key") || bearer;
   if (!apiKey) {
     return json({ error: "未配置 Fish Audio API Key（服务端 FISH_API_KEY 或界面填写）", needsKey: true }, 400);
   }

@@ -353,7 +353,7 @@ export default function ApiManagerModal({
             <div>
               <label className="mb-1 block text-sm font-medium text-slate-700">API端点URL</label>
               <input
-                type="url"
+                type="text"
                 value={form.endpoint}
                 onChange={(e) => update("endpoint", e.target.value)}
                 placeholder={
@@ -396,7 +396,7 @@ export default function ApiManagerModal({
               </label>
               <div className="flex gap-2">
                 <input
-                  type="url"
+                  type="text"
                   value={form.modelEndpoint}
                   onChange={(e) => update("modelEndpoint", e.target.value)}
                   placeholder={isOpenAi ? "https://api.openai.com/v1/models" : "https://api.example.com/v1/models"}

@@ -7,8 +7,15 @@ import type { NextRequest } from "next/server";
 
 export const dynamic = "force-dynamic";
 
+function bearerKey(req: NextRequest): string | undefined {
+  const auth = req.headers.get("authorization");
+  if (auth && auth.toLowerCase().startsWith("bearer ")) return auth.slice(7).trim() || undefined;
+  return undefined;
+}
+
 function resolveKey(req: NextRequest): string | undefined {
-  return process.env.FISH_API_KEY || req.headers.get("x-fish-api-key") || undefined;
+  // 兼容“获取模型”按钮（Authorization: Bearer）与内置 Fish（x-fish-api-key），环境变量优先
+  return process.env.FISH_API_KEY || req.headers.get("x-fish-api-key") || bearerKey(req);
 }
 
 export async function OPTIONS(req: NextRequest) {

@@ -112,25 +112,24 @@ export const API_PRESETS: ApiPreset[] = [
     id: "fish-audio",
     name: "Fish Audio",
     description:
-      "模板格式直连官方 API（浏览器可能被 CORS 拦截，推荐改用内置 Fish Audio）；model 头选模型，reference_id 传音色 ID",
+      "经本站代理的模板写法（更推荐直接用内置 Fish Audio）；模型固定填入，音色点“获取模型”自动拉取",
     api: {
       name: "Fish Audio",
       format: "template",
-      endpoint: "https://api.fish.audio/v1/tts",
-      // 固定模型：会在 model 请求头里以 {{model}} 发送；s3-pro-free 为免费模型（付费可改 s3-pro）
+      // 走本站代理（同源，规避浏览器直连 Fish 的 CORS 限制）；服务器/Pages Functions 会把请求转发给 Fish
+      endpoint: "/api/fish-tts",
+      // 固定模型：会在 body 里以 {{model}} 发送；s3-pro-free 为免费模型（付费可改 s3-pro）
       model: "s3-pro-free",
-      // 公开音色库（按使用量排序）；想只用自己克隆的音色改成 ...?self=true&page_size=100
-      modelEndpoint: "https://api.fish.audio/model?page_size=50&sort_by=task_count",
+      // 音色列表也走本站代理；“获取模型”按钮会以 Authorization: Bearer 访问它
+      modelEndpoint: "/api/fish-voices",
       maxLength: 1000,
       enableSegmentation: true,
       template: {
         method: "POST",
-        headers:
-          "Authorization: Bearer {{apiKey}}\nContent-Type: application/json\nmodel: {{model}}",
+        headers: "Content-Type: application/json\nx-fish-api-key: {{apiKey}}",
         bodyType: "json",
-        // voice 即音色 ID，作为 reference_id 传给 Fish Audio；输出格式支持 mp3/wav/pcm/opus
-        body:
-          '{"text":"{{text}}","format":"{{format}}","reference_id":"{{voice}}","normalize":true}',
+        // 字段与 /api/fish-tts 代理契约一致：voice 即音色 ID
+        body: '{"text":"{{text}}","model":"{{model}}","voice":"{{voice}}","format":"{{format}}"}',
         responseType: "audio",
       },
     },
