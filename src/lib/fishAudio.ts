@@ -128,3 +128,33 @@ export async function fetchFishVoices(opts: { apiKey?: string; self?: boolean } 
   }
   return Array.isArray(data.items) ? data.items : [];
 }
+
+/** 构造按 ID 查询单个音色的地址：/model/{id} */
+export function buildFishVoiceUrl(id: string, baseUrl?: string): string {
+  return `${trimBase(baseUrl)}/model/${encodeURIComponent(id.trim())}`;
+}
+
+/** 解析单个音色（GET /model/{id} 的响应） */
+export function parseFishVoice(data: unknown): FishVoice | null {
+  if (!data || typeof data !== "object") return null;
+  const o = data as Record<string, unknown>;
+  const id = o._id ?? o.id;
+  if (!id) return null;
+  const title = o.title ?? o.name ?? String(id);
+  return { id: String(id), title: String(title) };
+}
+
+/** 客户端：按 ID 查单个音色（经本站代理）。找不到时抛错。 */
+export async function fetchFishVoice(id: string, apiKey?: string): Promise<FishVoice> {
+  const headers: Record<string, string> = {};
+  if (apiKey) headers["x-fish-api-key"] = apiKey;
+  const res = await fetch(`/api/fish-voices?id=${encodeURIComponent(id)}`, {
+    headers,
+    signal: AbortSignal.timeout(15000),
+  });
+  const data = (await res.json().catch(() => ({}))) as { id?: string; title?: string; error?: string };
+  if (!res.ok || !data.id) {
+    throw new Error(data.error || "未找到该音色 ID");
+  }
+  return { id: data.id, title: data.title || data.id };
+}

@@ -15,6 +15,8 @@ import { extractModelEntries } from "../src/lib/customApis.ts";
 import {
   buildFishTtsRequest,
   buildFishVoicesUrl,
+  buildFishVoiceUrl,
+  parseFishVoice,
   parseFishVoices,
   DEFAULT_FISH_MODEL,
   FISH_AUDIO_FORMATS,
@@ -280,4 +282,16 @@ test("parseFishVoices: 解析 items/_id/title 并过滤无效项", () => {
     { id: "def", title: "女声" },
   ]);
   assert.deepEqual(parseFishVoices(null), []);
+});
+
+test("buildFishVoiceUrl: 按 ID 查询地址并对 ID 做 URL 编码", () => {
+  assert.equal(buildFishVoiceUrl("abc", "https://api.fish.audio"), "https://api.fish.audio/model/abc");
+  assert.equal(buildFishVoiceUrl("a b/c", "http://127.0.0.1:9301/fish/"), "http://127.0.0.1:9301/fish/model/a%20b%2Fc");
+});
+
+test("parseFishVoice: 解析单个音色的 _id/title", () => {
+  assert.deepEqual(parseFishVoice({ _id: "abc", title: "播音员" }), { id: "abc", title: "播音员" });
+  assert.deepEqual(parseFishVoice({ id: "def", name: "女声" }), { id: "def", title: "女声" });
+  assert.equal(parseFishVoice({ foo: "bar" }), null);
+  assert.equal(parseFishVoice(null), null);
 });

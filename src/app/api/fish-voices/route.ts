@@ -2,7 +2,7 @@
 // 避免把 Key 暴露给第三方域名。Key 解析顺序：FISH_API_KEY > x-fish-api-key。
 import { errorResponse, jsonResponse, preflightResponse } from "@/lib/api";
 import { isRequestAuthorized } from "@/lib/auth";
-import { buildFishVoicesUrl, parseFishVoices } from "@/lib/fishAudio";
+import { buildFishVoiceUrl, buildFishVoicesUrl, parseFishVoice, parseFishVoices } from "@/lib/fishAudio";
 import type { NextRequest } from "next/server";
 
 export const runtime = "edge";
@@ -38,6 +38,25 @@ export async function GET(req: NextRequest) {
     }
 
     const q = req.nextUrl.searchParams;
+    // 按 ID 查单个音色：GET /model/{id}（用于“输入音色 ID 找到对应角色/标题”）
+    const id = (q.get("id") || "").trim();
+    if (id) {
+      const one = await fetch(buildFishVoiceUrl(id, process.env.FISH_API_BASE_URL), {
+        headers: { Authorization: `Bearer ${apiKey}` },
+        signal: AbortSignal.timeout(20000),
+      });
+      if (!one.ok) {
+        return errorResponse(
+          req,
+          one.status === 404 ? "未找到该音色" : `查询音色失败: ${one.status}`,
+          one.status === 404 ? 404 : 502
+        );
+      }
+      const voice = parseFishVoice(await one.json());
+      if (!voice) return errorResponse(req, "未找到该音色", 404);
+      return jsonResponse(req, voice);
+    }
+
     const url = buildFishVoicesUrl({
       baseUrl: process.env.FISH_API_BASE_URL,
       self: q.get("self") === "true",
