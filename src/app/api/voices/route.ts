@@ -3,6 +3,7 @@ import { isRequestAuthorized } from "@/lib/auth";
 import { fetchEdgeVoices, type EdgeVoiceItem } from "@/lib/edgeVoices";
 import type { NextRequest } from "next/server";
 
+export const runtime = "edge";
 export const dynamic = "force-dynamic";
 
 type VoiceItem = EdgeVoiceItem;

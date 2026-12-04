@@ -9,8 +9,6 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
-# Docker 自托管需要 standalone 输出（next.config 默认标准输出，此处显式开启）
-ENV BUILD_STANDALONE=1
 RUN npm run build
 
 FROM node:20-alpine AS runner

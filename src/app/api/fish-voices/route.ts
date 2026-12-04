@@ -5,6 +5,7 @@ import { isRequestAuthorized } from "@/lib/auth";
 import { buildFishVoicesUrl, parseFishVoices } from "@/lib/fishAudio";
 import type { NextRequest } from "next/server";
 
+export const runtime = "edge";
 export const dynamic = "force-dynamic";
 
 function bearerKey(req: NextRequest): string | undefined {

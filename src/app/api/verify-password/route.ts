@@ -8,6 +8,7 @@ import {
 } from "@/lib/auth";
 import type { NextRequest } from "next/server";
 
+export const runtime = "edge";
 export const dynamic = "force-dynamic";
 
 /** 取来源标识用于限速：优先反向代理链的第一个地址 */
