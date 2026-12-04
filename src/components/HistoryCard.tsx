@@ -20,7 +20,7 @@ export default function HistoryCard({ items, playingId, onPlay, onDownload, onCl
   return (
     <div className="flex h-full flex-col overflow-hidden rounded-[15px] border-none shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_6px_25px_rgba(99,102,241,0.08)]">
       <div className="relative overflow-hidden rounded-t-[15px] bg-gradient-to-r from-[#4a90e2] to-[#6bb5ff] px-4 py-4">
-        <h2 className="relative m-0 text-center text-2xl font-medium text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.1)]">
+        <h2 className="relative m-0 text-center text-xl font-medium text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.1)] sm:text-2xl">
           历史记录
         </h2>
       </div>
@@ -37,7 +37,7 @@ export default function HistoryCard({ items, playingId, onPlay, onDownload, onCl
             暂无历史记录，生成语音后会显示在这里
           </div>
         ) : (
-          <div className="history-container max-h-[560px] min-h-0 flex-1 overflow-y-auto p-0.5">
+          <div className="history-container max-h-[55vh] min-h-0 flex-1 overflow-y-auto p-0.5 md:max-h-[560px]">
             {items.map((item) => (
               <div
                 key={item.id}
