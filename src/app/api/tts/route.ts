@@ -10,8 +10,6 @@ import {
 import { getTextLength } from "@/lib/segmentation";
 import type { NextRequest } from "next/server";
 
-// 统一使用 Edge 运行时：兼容 next-on-pages（Cloudflare Pages）构建，且代码只用 Web 标准 API
-export const runtime = "edge";
 export const dynamic = "force-dynamic";
 
 const DEFAULT_VOICE = "zh-CN-XiaoxiaoMultilingualNeural";

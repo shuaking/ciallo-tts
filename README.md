@@ -373,17 +373,35 @@ server {
 
 注意 cookie 由服务端下发，因此**启用密码后本站 API 不再是匿名可调**，第三方集成需按上面的方式先换取 cookie。
 
-### 关于 Cloudflare Pages 部署
+### 部署到 Cloudflare Workers（OpenNext）
 
-旧版本曾支持 Cloudflare Pages，Next.js 重构后，**完整的 Edge TTS / 密码门依赖 Next 服务端，纯静态导出无法运行**。若主要想在 Cloudflare Pages 上用 Fish Audio：
+本项目已配置 [@opennextjs/cloudflare](https://opennext.js.org/cloudflare)，可在 **Cloudflare Workers** 上运行完整的 Next 应用（含 Edge TTS、密码门、Fish 代理等服务端路由）。它使用 Next 的 **Node 运行时**（不再是 next-on-pages 的 Edge 运行时），支持 Next 15。
 
-1. 前端按静态站点方式部署到 Pages（如 `output: "export"` 产物）。
-2. 仓库根目录的 `functions/api/fish-tts.js` 与 `functions/api/fish-voices.js` 是 **Cloudflare Pages Functions**，会自动映射到 `/api/fish-tts`、`/api/fish-voices`，替代 Next 路由完成 Fish 代理（纯静态站没有 Next 路由，浏览器又无法直连 Fish）。
-3. 在 Pages 项目的环境变量里配置 `FISH_API_KEY`（可选 `FISH_API_BASE_URL`）。
+已包含的文件/脚本：
 
-> 说明：Pages Functions 是无鉴权的公开代理，配合免费模型（s3-pro-free / s2.1-pro-free）风险较低；如需防止他人盗用付费额度，请用 Cloudflare Access 保护站点，或让用户各自在界面填自己的 Key（不配置服务端 `FISH_API_KEY`）。
+- `wrangler.jsonc`（Worker 名、`nodejs_compat`、静态资源 assets 绑定）
+- `open-next.config.ts`（OpenNext 配置）
+- `.dev.vars` / `.dev.vars.example`（本地预览变量）、`public/_headers`（静态资源缓存）
+- `package.json`：`preview` / `deploy` / `upload` / `cf-typegen`
 
-如需在 Cloudflare Workers 上运行完整的 Next 应用（含服务端路由），可基于 [OpenNext Cloudflare 适配器](https://opennext.js.org/cloudflare) 自行配置，此时用 Next 的 `/api/fish-tts` 路由即可，`functions/` 目录可忽略。
+常用命令：
+
+```bash
+npm run preview   # 本地用 Workers 运行时预览（等价 opennextjs-cloudflare build + preview）
+npm run deploy    # 构建并部署到 Cloudflare Workers（首次先 npx wrangler login）
+npm run cf-typegen# 生成 Cloudflare 绑定类型
+```
+
+环境变量 / Secrets（在 Worker 上配置，勿写进代码）：
+
+- `FISH_API_KEY`（可选：配了则访客免填；不配则用户在界面填自己的 Key）、`FISH_API_BASE_URL`（可选）
+- `PASSWORD` / `SESSION_SECRET` / `COOKIE_SECURE` / `CORS_ALLOWED_ORIGINS`（与自托管一致）
+- 用 `npx wrangler secret put FISH_API_KEY` 设置机密；非机密可放 `wrangler.jsonc` 的 `vars`。本地 `npm run preview` 时写在 `.dev.vars`（已 gitignore）。
+
+> 说明：
+> - `functions/` 目录是早期“纯静态 + Pages Functions”方案的产物，OpenNext/Wrangler 部署会忽略它，可保留也可删除。
+> - 默认构建为标准输出（适配 OpenNext）；Docker 自托管通过 `BUILD_STANDALONE=1` 仍生成 `.next/standalone`，互不影响。
+> - `@cloudflare/next-on-pages` 已被官方弃用（且仅支持 Next 13/14），本项目不再使用。
 
 ## 许可证
 

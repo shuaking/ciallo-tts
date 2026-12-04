@@ -1,0 +1,9 @@
+# OpenNext 本地预览（npm run preview）读取的变量；复制为 .dev.vars 后按需修改。
+# NEXTJS_ENV 决定加载哪个 .env 文件（development / production）。
+NEXTJS_ENV=development
+
+# 以下与服务端运行时一致；本地预览要测 Fish/password 时在这里填（不要提交真实密钥）：
+# FISH_API_KEY=
+# FISH_API_BASE_URL=
+# PASSWORD=
+# SESSION_SECRET=

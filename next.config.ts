@@ -1,13 +1,18 @@
 import type { NextConfig } from "next";
+import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 
-// 构建目标区分：
-// - Docker / Node 自托管依赖 standalone 输出（Dockerfile 会拷贝 .next/standalone）
-// - Cloudflare Pages（next-on-pages）要求标准输出，standalone 与之不兼容（官方文档明确说明）
-// Cloudflare Pages 构建时会自动注入 CF_PAGES=1；本地手动跑 next-on-pages 可用 NEXT_OUTPUT=standard 覆盖。
-const isStandardOutput = !!process.env.CF_PAGES || process.env.NEXT_OUTPUT === "standard";
+// 构建目标：
+// - 默认「标准输出」：OpenNext(@opennextjs/cloudflare) / next dev / next start 都基于它
+// - Docker 自托管依赖 `.next/standalone`，由 Dockerfile 设置 BUILD_STANDALONE=1 开启
+const isStandalone = process.env.BUILD_STANDALONE === "1";
 
 const nextConfig: NextConfig = {
-  output: isStandardOutput ? undefined : "standalone",
+  output: isStandalone ? "standalone" : undefined,
 };
+
+// OpenNext Cloudflare：让 `next dev` 能对接 Cloudflare 绑定（仅本地开发需要）
+if (process.env.NODE_ENV !== "production") {
+  initOpenNextCloudflareForDev();
+}
 
 export default nextConfig;

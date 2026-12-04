@@ -9,11 +9,16 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
+    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "upload": "opennextjs-cloudflare build && opennextjs-cloudflare upload",
+    "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
     "test": "npm run test:unit && npm run test:api",
     "test:unit": "node --experimental-strip-types --test tests/unit.test.ts tests/template.test.ts tests/audio.test.ts",
     "test:api": "node tests/run-api.mjs"
   },
   "dependencies": {
+    "@opennextjs/cloudflare": "^1.20.19",
     "lucide-react": "^0.469.0",
     "next": "^15.1.0",
     "react": "^19.0.0",
@@ -28,7 +33,8 @@
     "eslint-config-next": "^15.1.0",
     "postcss": "^8.4.49",
     "tailwindcss": "^4.0.0",
-    "typescript": "^5.7.0"
+    "typescript": "^5.7.0",
+    "wrangler": "^4.171.0"
   },
   "engines": {
     "node": ">=20"

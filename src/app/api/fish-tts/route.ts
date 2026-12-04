@@ -7,7 +7,6 @@ import { buildFishTtsRequest } from "@/lib/fishAudio";
 import { getTextLength } from "@/lib/segmentation";
 import type { NextRequest } from "next/server";
 
-export const runtime = "edge";
 export const dynamic = "force-dynamic";
 
 /** 单次请求文本上限（单位数，中文算 2），挡住超长投递 */

@@ -3,7 +3,6 @@ import { isRequestAuthorized } from "@/lib/auth";
 import { findEdgeVoice } from "@/lib/edgeVoices";
 import type { NextRequest } from "next/server";
 
-export const runtime = "edge";
 export const dynamic = "force-dynamic";
 
 export async function OPTIONS(req: NextRequest) {
