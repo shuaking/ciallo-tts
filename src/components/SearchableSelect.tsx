@@ -29,6 +29,12 @@ interface SearchableSelectProps {
   /** input-group 内左侧圆角压平适配 */
   joined?: boolean;
   className?: string;
+  /** 关键词没有匹配项时，允许把它当作自定义值使用（如直接粘贴一个音色 ID） */
+  allowCustom?: boolean;
+  /** 使用自定义值（原始关键词）时回调 */
+  onCustom?: (raw: string) => void;
+  /** 关键词匹配该正则时立即触发 onCustom（如粘贴完整 32 位 ID 后自动解析选中） */
+  autoSubmitPattern?: RegExp;
 }
 
 // 实例互斥：打开一个时关闭其他已展开实例
@@ -61,6 +67,9 @@ export default function SearchableSelect({
   placeholder = "请选择",
   joined = false,
   className = "",
+  allowCustom = false,
+  onCustom,
+  autoSubmitPattern,
 }: SearchableSelectProps) {
   const [open, setOpen] = useState(false);
   const [keyword, setKeyword] = useState("");
@@ -113,6 +122,10 @@ export default function SearchableSelect({
     } else if (e.key === "Enter") {
       e.preventDefault();
       if (activeIndex >= 0 && matched[activeIndex]) select(matched[activeIndex].value);
+      else if (allowCustom && keyword.trim()) {
+        onCustom?.(keyword.trim());
+        setOpen(false);
+      }
     } else if (e.key === "Escape") {
       e.preventDefault();
       setOpen(false);
@@ -166,8 +179,14 @@ export default function SearchableSelect({
             type="text"
             value={keyword}
             onChange={(e) => {
-              setKeyword(e.target.value);
+              const v = e.target.value;
+              setKeyword(v);
               setActiveIndex(-1);
+              // 粘贴/输入完整 ID 时自动解析选中（无需手动点按钮）
+              if (allowCustom && autoSubmitPattern && autoSubmitPattern.test(v.trim())) {
+                onCustom?.(v.trim());
+                setOpen(false);
+              }
             }}
             onKeyDown={onKeyDown}
             placeholder={searchPlaceholder}
@@ -197,9 +216,21 @@ export default function SearchableSelect({
             {options.length === 0 && emptyText ? (
               <div className="px-4 py-5 text-center text-sm text-slate-faint">{emptyText}</div>
             ) : matched.length === 0 ? (
-              <div className="flex items-center justify-center gap-1.5 px-4 py-5 text-center text-sm text-slate-faint">
-                <Search size={13} /> 未找到匹配项
-              </div>
+              allowCustom && keyword.trim() ? (
+                <div
+                  onClick={() => {
+                    onCustom?.(keyword.trim());
+                    setOpen(false);
+                  }}
+                  className="flex items-center justify-center gap-1.5 rounded-lg px-4 py-3 text-center text-sm text-primary transition-colors hover:bg-primary-soft"
+                >
+                  查找并使用「{keyword.trim()}」
+                </div>
+              ) : (
+                <div className="flex items-center justify-center gap-1.5 px-4 py-5 text-center text-sm text-slate-faint">
+                  <Search size={13} /> 未找到匹配项
+                </div>
+              )
             ) : (
               matched.map((o, i) => {
                 const isSelected = o.value === value;

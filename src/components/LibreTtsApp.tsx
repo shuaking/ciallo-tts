@@ -131,8 +131,6 @@ function LibreTtsAppInner() {
   const [fishModel, setFishModel] = useState(DEFAULT_FISH_MODEL);
   const [fishApiKey, setFishApiKey] = useState("");
   const [fishSelfOnly, setFishSelfOnly] = useState(false);
-  const [fishVoiceId, setFishVoiceId] = useState("");
-  const [fishLookupLoading, setFishLookupLoading] = useState(false);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -727,26 +725,19 @@ function LibreTtsAppInner() {
     show(`已导入 ${apis.length} 个自定义API`, "success");
   }
 
-  // Fish：按音色 ID 查找对应角色（查到则显示标题并选中；查不到也允许直接用原始 ID 合成）
-  async function lookupFishVoice() {
-    const id = fishVoiceId.trim();
-    if (!id) {
-      show("请输入音色 ID", "warning");
-      return;
-    }
-    setFishLookupLoading(true);
+  // Fish：按下拉框里输入/粘贴的音色 ID 查找对应角色（查到显示标题并选中；查不到也直接用原始 ID 合成）
+  async function selectFishVoiceById(raw: string) {
+    const id = raw.trim();
+    if (!id) return;
     try {
       const v = await fetchFishVoice(id, fishApiKey.trim() || undefined);
       setSpeakerState((s) => ({ ...s, map: { ...s.map, [v.id]: v.title }, error: null }));
       setSpeakerId(v.id);
       show(`已选择音色：${v.title}`, "success");
     } catch {
-      // 查不到该 ID 的详情时，仍把它作为音色 ID 使用
       setSpeakerState((s) => ({ ...s, map: { ...s.map, [id]: id }, error: null }));
       setSpeakerId(id);
       show(`未查到该 ID 的信息，将直接使用原始 ID：${id}`, "warning");
-    } finally {
-      setFishLookupLoading(false);
     }
   }
 
@@ -835,9 +826,12 @@ function LibreTtsAppInner() {
                     options={speakerOptions}
                     value={speakerId}
                     onChange={setSpeakerId}
-                    searchPlaceholder="搜索音色（名称或ID）..."
+                    searchPlaceholder="搜索或粘贴音色 ID..."
                     unit="个音色"
                     showSub
+                    allowCustom
+                    autoSubmitPattern={/^[0-9a-f]{32}$/i}
+                    onCustom={selectFishVoiceById}
                     emptyText={
                       speakerState.loading
                         ? "正在自动获取音色..."
@@ -846,7 +840,7 @@ function LibreTtsAppInner() {
                     placeholder="请选择音色"
                   />
                   <p className="mt-1.5 text-xs text-slate-muted">
-                    音色列表会在切换 / 刷新 / 修改 Key 后自动从 Fish Audio 拉取；免费模型也能使用公开音色库。
+                    音色列表会在切换 / 刷新 / 修改 Key 后自动从 Fish Audio 拉取；也可直接在搜索框粘贴音色 ID 自动查找选中。
                   </p>
                   <label className="mt-1.5 flex items-center gap-2 text-xs text-slate-600">
                     <input
@@ -857,29 +851,6 @@ function LibreTtsAppInner() {
                     />
                     只显示我的音色（self=true）
                   </label>
-                  <div className="mt-2 flex gap-2">
-                    <input
-                      type="text"
-                      value={fishVoiceId}
-                      onChange={(e) => setFishVoiceId(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          lookupFishVoice();
-                        }
-                      }}
-                      placeholder="粘贴音色 ID 查找对应角色"
-                      className="min-w-0 flex-1 rounded-[10px] border border-primary/15 px-3 py-2 text-sm outline-none transition-all focus:border-primary-light focus:ring-[3px] focus:ring-primary-soft"
-                    />
-                    <button
-                      type="button"
-                      onClick={lookupFishVoice}
-                      disabled={fishLookupLoading}
-                      className="shrink-0 rounded-[10px] border border-primary/20 bg-white px-3 py-2 text-sm text-slate-600 transition-all hover:bg-primary-soft disabled:opacity-60"
-                    >
-                      {fishLookupLoading ? "查找中..." : "按ID查找"}
-                    </button>
-                  </div>
                 </div>
                 <div>
                   <label className="mb-1.5 block text-sm font-medium text-slate-700">
