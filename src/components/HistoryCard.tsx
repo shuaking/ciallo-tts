@@ -48,7 +48,7 @@ export default function HistoryCard({ items, playingId, onPlay, onDownload, onCl
                 className="mb-3 cursor-pointer rounded-[10px] border border-primary/8 bg-gradient-to-br from-white to-[#f8faff] p-4 transition-all duration-200 hover:-translate-y-px hover:border-primary/15 hover:from-[#f8faff] hover:to-[#f0f7ff] hover:shadow-[0_4px_12px_rgba(99,102,241,0.08)]"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0 flex-1 text-sm text-slate-700">
+                  <div className="min-w-0 flex-1 truncate text-sm text-slate-700">
                     <span className="mr-1 font-medium text-primary">#{item.label}</span>
                     {item.timestamp} - <span className="text-primary">{item.speaker}</span> -{" "}
                     {cleanText(item.text).slice(0, 7)}

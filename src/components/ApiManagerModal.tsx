@@ -281,19 +281,19 @@ export default function ApiManagerModal({
   const apiEntries = Object.values(customApis);
 
   return (
-    <div className="fixed inset-0 z-[1100] flex items-start justify-center overflow-y-auto bg-black/50 py-10">
+    <div className="fixed inset-0 z-[1100] flex items-start justify-center overflow-y-auto bg-black/50 py-4 sm:py-10">
       <div
-        className="mx-4 w-full max-w-2xl rounded-xl bg-white shadow-xl"
+        className="mx-2 w-full max-w-2xl rounded-xl bg-white shadow-xl sm:mx-4"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 sm:px-6 sm:py-4">
           <h5 className="text-lg font-medium text-slate-800">管理自定义API</h5>
           <button type="button" onClick={onClose} className="text-slate-400 transition-colors hover:text-slate-600">
             <X size={20} />
           </button>
         </div>
 
-        <div className="px-6 py-4">
+        <div className="px-4 py-3 sm:px-6 sm:py-4">
           <div className="mb-4 rounded-lg bg-sky-50 px-4 py-3 text-sm text-sky-700">
             您可以添加自定义的TTS API。支持三种格式：OpenAI格式、Edge API格式，以及可对接任意服务的
             <span className="font-medium">自定义请求模板</span>。
@@ -394,7 +394,7 @@ export default function ApiManagerModal({
               <label className="mb-1 block text-sm font-medium text-slate-700">
                 模型列表端点 <span className="font-normal text-slate-faint">(用于获取可用的模型/讲述人)</span>
               </label>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <input
                   type="text"
                   value={form.modelEndpoint}
@@ -499,7 +499,7 @@ export default function ApiManagerModal({
                   可用占位符：{"{{text}} {{textXml}} {{voice}} {{model}} {{rate}} {{pitch}} {{format}} {{instructions}} {{apiKey}} {{preview}}"}
                 </p>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className="mb-1 block text-xs font-medium text-slate-600">请求方法</label>
                     <SearchableSelect
@@ -556,7 +556,7 @@ export default function ApiManagerModal({
                   </div>
                 ) : (
                   <>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div>
                         <label className="mb-1 block text-xs font-medium text-slate-600">请求体类型</label>
                         <SearchableSelect
@@ -585,7 +585,7 @@ export default function ApiManagerModal({
                 )}
 
                 {form.templateResponseType === "json" && (
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
                       <label className="mb-1 block text-xs font-medium text-slate-600">
                         音频字段路径
@@ -785,7 +785,7 @@ export default function ApiManagerModal({
           </div>
         </div>
 
-        <div className="flex justify-end border-t border-slate-100 px-6 py-4">
+        <div className="flex justify-end border-t border-slate-100 px-4 py-3 sm:px-6 sm:py-4">
           <button
             type="button"
             onClick={onClose}

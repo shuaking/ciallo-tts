@@ -802,8 +802,8 @@ function LibreTtsAppInner() {
   const isGeneratingActive = generating;
 
   return (
-    <div className="mx-auto mt-8 flex min-h-[90vh] w-full flex-col items-center justify-center">
-      <div className="grid w-full grid-cols-1 items-start gap-4 px-6 md:grid-cols-2 md:px-20">
+    <div className="mx-auto mt-3 flex min-h-[90vh] w-full flex-col items-center justify-start md:mt-8 md:justify-center">
+      <div className="grid w-full grid-cols-1 items-start gap-4 px-3 sm:px-6 md:grid-cols-2 md:px-8 lg:px-20">
         {/* 表单卡片 */}
         <div className="h-full overflow-hidden rounded-[15px] shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_6px_25px_rgba(99,102,241,0.08)]">
           <div className="relative overflow-hidden rounded-t-[15px] bg-gradient-to-r from-[#4a90e2] to-[#6bb5ff] px-4 py-4">
@@ -811,7 +811,7 @@ function LibreTtsAppInner() {
               文本转语音
             </h2>
           </div>
-          <div className="rounded-b-[15px] bg-gradient-to-b from-white to-[#e6f0f8] p-6">
+          <div className="rounded-b-[15px] bg-gradient-to-b from-white to-[#e6f0f8] p-4 sm:p-6">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div>
                 <label className="mb-1.5 block text-sm font-medium text-slate-700">选择API：</label>
@@ -932,7 +932,7 @@ function LibreTtsAppInner() {
             )}
 
             <div className="mt-4">
-              <div className="mb-2 flex items-center justify-between">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <label className="block text-sm font-medium text-slate-700">输入文本：</label>
                 {apiFormat !== "openai" && apiFormat !== "fish" && (
                   <div className="flex gap-1.5">
@@ -1047,7 +1047,7 @@ function LibreTtsAppInner() {
                     style={{ background: `linear-gradient(to right, #4a90e2 ${((pitch + 100) / 200) * 100}%, #e2e8f0 ${((pitch + 100) / 200) * 100}%)` }}
                   />
                 </div>
-                <div className="mt-4 grid grid-cols-2 gap-3">
+                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <div className="mb-1 flex items-center justify-between gap-2">
                       <label className="text-xs font-medium text-slate-600">
