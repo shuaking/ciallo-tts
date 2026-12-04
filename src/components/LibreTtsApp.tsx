@@ -59,6 +59,43 @@ const AUDIO_FORMAT_LABELS: Record<string, string> = {
   pcm: "PCM（自动封装为 WAV）",
 };
 
+/** Fish Audio 情感/音频标签快捷面板（S2/S3 用 [方括号] 自然语言标签；点击把标签插入文本） */
+const FISH_TAG_GROUPS: { title: string; tags: { label: string; tag: string }[] }[] = [
+  {
+    title: "风格",
+    tags: [
+      { label: "耳语", tag: "[whispering]" },
+      { label: "强调", tag: "[emphasis]" },
+      { label: "轻柔", tag: "[soft]" },
+      { label: "加快", tag: "[in a hurry tone]" },
+      { label: "放慢", tag: "[slower]" },
+      { label: "重读有力", tag: "[emphasis]" },
+    ],
+  },
+  {
+    title: "情感语调",
+    tags: [
+      { label: "[embarrassed]", tag: "[embarrassed]" },
+      { label: "[angry]", tag: "[angry]" },
+      { label: "[sad]", tag: "[sad]" },
+      { label: "[whispering]", tag: "[whispering]" },
+      { label: "[soft]", tag: "[soft]" },
+      { label: "[emphasis]", tag: "[emphasis]" },
+      { label: "[excited]", tag: "[excited]" },
+      { label: "[breathy]", tag: "[breathy]" },
+    ],
+  },
+  {
+    title: "音效",
+    tags: [
+      { label: "[laughs]", tag: "[laughs]" },
+      { label: "[sigh]", tag: "[sigh]" },
+      { label: "[breath]", tag: "[breath]" },
+      { label: "[pause]", tag: "[pause]" },
+    ],
+  },
+];
+
 /** 按 blob MIME 推断下载扩展名，避免一律 .mp3 */
 function extensionFromBlob(blob: Blob): string {
   const type = blob.type.toLowerCase();
@@ -668,6 +705,27 @@ function LibreTtsAppInner() {
     });
   }
 
+  // 把 Fish 标签插入到文本框光标处（前后补空格，避免粘连）
+  function insertTextAtCursor(snippet: string) {
+    const textarea = textareaRef.current;
+    if (!textarea) {
+      setText((t) => t + snippet + " ");
+      return;
+    }
+    const start = textarea.selectionStart ?? text.length;
+    const end = textarea.selectionEnd ?? start;
+    const before = text.substring(0, start);
+    const after = text.substring(end);
+    const pad = before && !/\s$/.test(before) ? " " : "";
+    const inserted = pad + snippet + " ";
+    setText(before + inserted + after);
+    const newPos = (before + inserted).length;
+    requestAnimationFrame(() => {
+      textarea.focus();
+      textarea.setSelectionRange(newPos, newPos);
+    });
+  }
+
   // ---------- 自定义 API 管理 ----------
   function handleSaveApi(api: CustomApi) {
     setCustomApis((prev) => {
@@ -907,6 +965,27 @@ function LibreTtsAppInner() {
                 className="w-full rounded-[10px] border border-primary/15 bg-white px-3 py-2 text-sm outline-none transition-all hover:border-primary/30 focus:border-primary-light focus:ring-[3px] focus:ring-primary-soft"
               />
               <p className="mt-1 text-xs text-slate-muted">{charCount}</p>
+
+              {apiFormat === "fish" && (
+                <div className="mt-2 rounded-lg border border-primary/15 bg-white/70 px-3 py-2.5">
+                  <div className="mb-1.5 text-xs text-slate-muted">情感 / 音频标签（点击插入到文本光标处）</div>
+                  {FISH_TAG_GROUPS.map((group) => (
+                    <div key={group.title} className="mb-1 flex flex-wrap items-center gap-1.5">
+                      <span className="mr-0.5 text-xs text-slate-faint">{group.title}</span>
+                      {group.tags.map((t) => (
+                        <button
+                          key={group.title + t.tag + t.label}
+                          type="button"
+                          onClick={() => insertTextAtCursor(t.tag)}
+                          className="rounded-full border border-primary/20 bg-white px-2.5 py-0.5 text-xs text-slate-600 transition-all hover:bg-primary-soft active:scale-[0.98]"
+                        >
+                          {t.label}
+                        </button>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             {(apiFormat === "openai" || apiFormat === "template") && (
